@@ -4,6 +4,8 @@ metadata:
   name: postgres
   labels:
     app: postgres
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: tusviajes
 spec:
   replicas: 1
   selector:
@@ -13,6 +15,8 @@ spec:
     metadata:
       labels:
         app: postgres
+        app.kubernetes.io/name: postgres
+        app.kubernetes.io/part-of: tusviajes
     spec:
       containers:
         - name: postgres
@@ -25,15 +29,15 @@ spec:
             - name: POSTGRES_DB
               valueFrom:
                 configMapKeyRef:
-                  name: app-config
+                  name: postgres-config
                   key: POSTGRES_DB
             - name: POSTGRES_USER
               valueFrom:
                 secretKeyRef:
-                  name: postgres-credentials
+                  name: postgres-secret
                   key: POSTGRES_USER
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: postgres-credentials
+                  name: postgres-secret
                   key: POSTGRES_PASSWORD

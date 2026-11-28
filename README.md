@@ -1,6 +1,6 @@
 # TusViajes - Kubernetes
 
-Infraestructura declarativa (IaC) para desplegar los servicios de **TusViajes** en un clúster de Kubernetes, consumiendo las imágenes de [Docker Hub (rodribolanos)](https://hub.docker.com/u/rodribolanos).
+Infraestructura declarativa (IaC) para desplegar los servicios de **TusViajes** en un clúster de Kubernetes (compatible con **Argo CD**), consumiendo las imágenes de [Docker Hub (rodribolanos)](https://hub.docker.com/u/rodribolanos).
 
 ---
 
@@ -16,20 +16,20 @@ flowchart TD
 
     subgraph K8s ["Clúster de Kubernetes"]
         subgraph IngressLayer ["Servicios Expuestos (LoadBalancer)"]
-            FE_SVC["Service: frontend\nLoadBalancer :5173 -> :80"]
-            BE_SVC["Service: backend\nLoadBalancer :8080 -> :8080"]
+            FE_SVC["Service: tusviajes-frontend\nLoadBalancer :5173 -> :80"]
+            BE_SVC["Service: tusviajes-backend\nLoadBalancer :8080 -> :8080"]
             PG_SVC["Service: postgres\nLoadBalancer :5432 -> :5432"]
         end
 
         subgraph PodLayer ["Pods (1 Pod por Servicio - Stateless / DB)"]
-            FE_POD["Pod: frontend\n(Nginx + React SPA)"]
-            BE_POD["Pod: backend\n(Spring Boot API)"]
+            FE_POD["Pod: tusviajes-frontend\n(Nginx + React SPA)"]
+            BE_POD["Pod: tusviajes-backend\n(Spring Boot API)"]
             PG_POD["Pod: postgres\n(PostgreSQL 16)"]
-            FL_POD["Pod: flights-api\n(Spring Boot Service)"]
+            FL_POD["Pod: flights-backend\n(Spring Boot Service)"]
         end
 
         subgraph InternalLayer ["Servicios Privados (ClusterIP)"]
-            FL_SVC["Service: flights-api\nClusterIP :8081 -> :8081"]
+            FL_SVC["Service: flights-backend\nClusterIP :8081 -> :8081"]
         end
     end
 
@@ -37,57 +37,68 @@ flowchart TD
     BrowserAPI --> BE_SVC --> BE_POD
     DBClient --> PG_SVC --> PG_POD
 
-    BE_POD -- "DNS interno: http://flights-api:8081" --> FL_SVC --> FL_POD
+    BE_POD -- "DNS interno: http://flights-backend:8081" --> FL_SVC --> FL_POD
     BE_POD -- "JDBC: postgres:5432" --> PG_SVC
     FL_POD -- "JDBC: postgres:5432" --> PG_SVC
 ```
 
 ### Tabla de Servicios y Puertos
 
-| Servicio | Tipo de Service | Puerto Host | Puerto Contenedor | Acceso | Propósito |
+| Aplicación | Tipo de Service | Puerto Host | Puerto Contenedor | Acceso | Propósito |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **frontend** | `LoadBalancer` | `5173` | `80` | Público (Host) | Web SPA servida por Nginx. |
-| **backend** | `LoadBalancer` | `8080` | `8080` | Público (Host) | API REST consumida por el bundle cliente del navegador. |
-| **postgres** | `LoadBalancer` | `5432` | `5432` | Público (Host) | Base de datos accesible para DataGrip / DBeaver / tests locales. |
-| **flights-api** | `ClusterIP` | *N/A* | `8081` | Interno (Clúster) | Microservicio privado de vuelos, solo consultado por el backend. |
+| **tusviajes-frontend** | `LoadBalancer` | `5173` | `80` | Público (Host) | Web SPA servida por Nginx con proxy `/api/` a `tusviajes-backend`. |
+| **tusviajes-backend** | `LoadBalancer` | `8080` | `8080` | Público (Host) | API REST principal de TusViajes. |
+| **postgres** | `LoadBalancer` | `5432` | `5432` | Público (Host) | Base de datos PostgreSQL 16 accesible para clientes externos. |
+| **flights-backend** | `ClusterIP` | *N/A* | `8081` | Interno (Clúster) | Microservicio privado de vuelos, solo consultado por `tusviajes-backend`. |
 
 ---
 
 ## Estructura del Repositorio
 
+Cada aplicación es **autocontenida** (incluye su propio `ConfigMap`, `Secret`, `Deployment` y `Service`) para poder gestionarse e inspeccionarse de forma independiente en **Argo CD**.
+
 ```text
 kube/
-├── configmaps/
-│   ├── app-configmap.yaml              # Variables no sensibles (URLs, timezone, baseline Flyway)
-│   └── frontend-nginx-configmap.yaml   # Configuración Nginx (SPA try_files y proxy /api/)
-├── secrets/
-│   └── postgres-secret.yaml            # Credenciales de BD en base64
-├── deployments/
-│   ├── postgres-deployment.yaml        # Deployment de PostgreSQL 16
-│   ├── flights-deployment.yaml         # Deployment de Flights API (imagePullPolicy: Always)
-│   ├── backend-deployment.yaml         # Deployment del Backend (imagePullPolicy: Always)
-│   └── frontend-deployment.yaml        # Deployment del Frontend (imagePullPolicy: Always)
-├── services/
-│   ├── postgres-service.yaml           # Service LoadBalancer :5432
-│   ├── flights-service.yaml            # Service ClusterIP :8081 (privado)
-│   ├── backend-service.yaml            # Service LoadBalancer :8080
-│   └── frontend-service.yaml           # Service LoadBalancer :5173
-├── .gitignore                          # Excluye binarios, temporales y documentación privada
+├── argocd/
+│   ├── root-app.yaml              # App of Apps: vincula las 4 aplicaciones de una sola vez
+│   └── apps/
+│       ├── postgres.yaml          # Application de Argo CD -> postgres/
+│       ├── flights-backend.yaml   # Application de Argo CD -> flights-backend/
+│       ├── tusviajes-backend.yaml # Application de Argo CD -> tusviajes-backend/
+│       └── tusviajes-frontend.yaml# Application de Argo CD -> tusviajes-frontend/
+├── postgres/
+│   ├── configMap.yaml             # postgres-config (POSTGRES_DB)
+│   ├── secret.yaml                # postgres-secret (usuario y contraseña)
+│   ├── deployment.yaml            # Deployment de PostgreSQL 16
+│   └── service.yaml               # Service LoadBalancer :5432
+├── flights-backend/
+│   ├── configMap.yaml             # flights-backend-config (JDBC, Flyway, timezone)
+│   ├── secret.yaml                # flights-backend-secret (credenciales BD)
+│   ├── deployment.yaml            # Deployment de flights-backend (espera a postgres)
+│   └── service.yaml               # Service ClusterIP :8081 (privado)
+├── tusviajes-backend/
+│   ├── configMap.yaml             # tusviajes-backend-config (JDBC, URL flights-backend, timezone)
+│   ├── secret.yaml                # tusviajes-backend-secret (credenciales BD y bootstrap)
+│   ├── deployment.yaml            # Deployment de tusviajes-backend (espera a postgres y flights-backend)
+│   └── service.yaml               # Service LoadBalancer :8080
+├── tusviajes-frontend/
+│   ├── configMap.yaml             # tusviajes-frontend-config (Nginx SPA + proxy /api/)
+│   ├── deployment.yaml            # Deployment de tusviajes-frontend
+│   └── service.yaml               # Service LoadBalancer :5173
+├── .gitignore
 └── README.md
 ```
 
 ---
 
-## Despliegue y Ejecución
-
 ### Prerrequisitos
 * Docker Desktop con soporte de **Kubernetes habilitado**.
 * `kubectl` disponible en el path de la terminal.
 
-### 1. Aplicar todos los manifiestos
+### 1. Aplicar los manifiestos de las aplicaciones
 Desde la raíz del repositorio `kube`:
 ```powershell
-kubectl apply -R -f .
+kubectl apply -f postgres/ -f flights-backend/ -f tusviajes-backend/ -f tusviajes-frontend/
 ```
 
 ### 2. Verificar el estado de los recursos
@@ -96,11 +107,11 @@ kubectl get pods,svc
 ```
 Todos los pods deben reportar `1/1 Running`:
 ```text
-NAME                               READY   STATUS    RESTARTS   AGE
-backend-xxxxxxxxxx-xxxxx           1/1     Running   0          45s
-flights-api-xxxxxxxxxx-xxxxx       1/1     Running   0          45s
-frontend-xxxxxxxxxx-xxxxx          1/1     Running   0          45s
-postgres-xxxxxxxxxx-xxxxx          1/1     Running   0          45s
+NAME                                  READY   STATUS    RESTARTS   AGE
+flights-backend-xxxxxxxxxx-xxxxx      1/1     Running   0          45s
+postgres-xxxxxxxxxx-xxxxx             1/1     Running   0          45s
+tusviajes-backend-xxxxxxxxxx-xxxxx    1/1     Running   0          45s
+tusviajes-frontend-xxxxxxxxxx-xxxxx   1/1     Running   0          45s
 ```
 
 ### 3. Puntos de Acceso
@@ -115,14 +126,14 @@ postgres-xxxxxxxxxx-xxxxx          1/1     Running   0          45s
 Cuando se publica una nueva versión de una imagen en Docker Hub bajo el mismo tag (`:main`), se fuerza la descarga y el reinicio progresivo (Rolling Update) mediante:
 
 ```powershell
-# Reiniciar un servicio específico (ej: backend)
-kubectl rollout restart deployment/backend
+# Reiniciar un servicio específico (ej: tusviajes-backend)
+kubectl rollout restart deployment/tusviajes-backend
 
 # Reiniciar todos los servicios de aplicación
-kubectl rollout restart deployment/backend deployment/frontend deployment/flights-api
+kubectl rollout restart deployment/tusviajes-backend deployment/tusviajes-frontend deployment/flights-backend
 
 # Seguir el estado del despliegue en vivo
-kubectl rollout status deployment/backend
+kubectl rollout status deployment/tusviajes-backend
 ```
 
 ---
@@ -131,10 +142,11 @@ kubectl rollout status deployment/backend
 
 ```powershell
 # Ver logs en vivo por etiqueta de aplicación
-kubectl logs -f -l app=backend
-kubectl logs -f -l app=flights-api
-kubectl logs -f -l app=frontend
+kubectl logs -f -l app=tusviajes-backend
+kubectl logs -f -l app=flights-backend
+kubectl logs -f -l app=tusviajes-frontend
+kubectl logs -f -l app=postgres
 
-# Desmantelar todos los recursos del clúster
-kubectl delete -R -f .
+# Desmantelar todos los recursos desplegados manualmente
+kubectl delete -f tusviajes-frontend/ -f tusviajes-backend/ -f flights-backend/ -f postgres/
 ```

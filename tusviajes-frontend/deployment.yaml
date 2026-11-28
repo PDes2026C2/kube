@@ -1,21 +1,25 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: frontend
+  name: tusviajes-frontend
   labels:
-    app: frontend
+    app: tusviajes-frontend
+    app.kubernetes.io/name: tusviajes-frontend
+    app.kubernetes.io/part-of: tusviajes
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: frontend
+      app: tusviajes-frontend
   template:
     metadata:
       labels:
-        app: frontend
+        app: tusviajes-frontend
+        app.kubernetes.io/name: tusviajes-frontend
+        app.kubernetes.io/part-of: tusviajes
     spec:
       containers:
-        - name: frontend
+        - name: tusviajes-frontend
           image: rodribolanos/pdes-2026c2-frontend:main
           imagePullPolicy: Always
           ports:
@@ -28,4 +32,4 @@ spec:
       volumes:
         - name: nginx-conf
           configMap:
-            name: nginx-api-proxy-config
+            name: tusviajes-frontend-config

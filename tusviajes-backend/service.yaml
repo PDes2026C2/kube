@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: tusviajes-backend
+  labels:
+    app: tusviajes-backend
+    app.kubernetes.io/name: tusviajes-backend
+    app.kubernetes.io/part-of: tusviajes
+spec:
+  type: LoadBalancer
+  selector:
+    app: tusviajes-backend
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: http

@@ -1,21 +1,29 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: flights-api
+  name: flights-backend
   labels:
-    app: flights-api
+    app: flights-backend
+    app.kubernetes.io/name: flights-backend
+    app.kubernetes.io/part-of: tusviajes
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: flights-api
+      app: flights-backend
   template:
     metadata:
       labels:
-        app: flights-api
+        app: flights-backend
+        app.kubernetes.io/name: flights-backend
+        app.kubernetes.io/part-of: tusviajes
     spec:
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox:1.36
+          command: ['sh', '-c', 'until nc -z -w 2 postgres 5432; do echo "Esperando a postgres..."; sleep 2; done']
       containers:
-        - name: flights-api
+        - name: flights-backend
           image: rodribolanos/pdes-2026c2-externalservice:main
           imagePullPolicy: Always
           ports:
@@ -25,25 +33,25 @@ spec:
             - name: SPRING_DATASOURCE_URL
               valueFrom:
                 configMapKeyRef:
-                  name: app-config
+                  name: flights-backend-config
                   key: SPRING_DATASOURCE_URL
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: postgres-credentials
+                  name: flights-backend-secret
                   key: SPRING_DATASOURCE_USERNAME
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: postgres-credentials
+                  name: flights-backend-secret
                   key: SPRING_DATASOURCE_PASSWORD
             - name: SPRING_FLYWAY_BASELINE_VERSION
               valueFrom:
                 configMapKeyRef:
-                  name: app-config
+                  name: flights-backend-config
                   key: SPRING_FLYWAY_BASELINE_VERSION
             - name: JAVA_TOOL_OPTIONS
               valueFrom:
                 configMapKeyRef:
-                  name: app-config
+                  name: flights-backend-config
                   key: JAVA_TOOL_OPTIONS

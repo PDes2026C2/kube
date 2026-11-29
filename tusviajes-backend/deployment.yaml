@@ -32,6 +32,8 @@ spec:
           ports:
             - containerPort: 8080
               name: http
+            - containerPort: 9091
+              name: management
           env:
             - name: SPRING_DATASOURCE_URL
               valueFrom:
@@ -58,8 +60,49 @@ spec:
                 configMapKeyRef:
                   name: tusviajes-backend-config
                   key: JAVA_TOOL_OPTIONS
+            - name: MANAGEMENT_SERVER_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: tusviajes-backend-config
+                  key: MANAGEMENT_SERVER_PORT
+            - name: TRACING_EXPORT_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: tusviajes-backend-config
+                  key: TRACING_EXPORT_ENABLED
+            - name: TRACING_SAMPLING_PROBABILITY
+              valueFrom:
+                configMapKeyRef:
+                  name: tusviajes-backend-config
+                  key: TRACING_SAMPLING_PROBABILITY
+            - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: tusviajes-backend-config
+                  key: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
             - name: TUSVIAJES_BOOTSTRAP_AGENCY_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: tusviajes-backend-secret
                   key: TUSVIAJES_BOOTSTRAP_AGENCY_PASSWORD
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: management
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3

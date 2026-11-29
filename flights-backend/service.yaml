@@ -14,3 +14,6 @@ spec:
     - port: 8081
       targetPort: 8081
       name: http
+    - port: 9092
+      targetPort: 9092
+      name: management

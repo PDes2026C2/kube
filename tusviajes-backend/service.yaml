@@ -14,3 +14,20 @@ spec:
     - port: 8080
       targetPort: 8080
       name: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tusviajes-backend-metrics
+  labels:
+    app: tusviajes-backend
+    app.kubernetes.io/name: tusviajes-backend
+    app.kubernetes.io/part-of: tusviajes
+spec:
+  type: ClusterIP
+  selector:
+    app: tusviajes-backend
+  ports:
+    - port: 9091
+      targetPort: 9091
+      name: management

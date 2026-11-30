@@ -27,7 +27,7 @@ spec:
           command: ['sh', '-c', 'until nc -z -w 2 flights-backend 8081; do echo "Esperando a flights-backend..."; sleep 2; done']
       containers:
         - name: tusviajes-backend
-          image: rodribolanos/pdes-2026c2-backend:main
+          image: rodribolanos/pdes-2026c2-backend:sha-034d00ede951c4511489393a3f3f3e0e4ea69544
           imagePullPolicy: Always
           ports:
             - containerPort: 8080

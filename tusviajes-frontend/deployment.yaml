@@ -20,7 +20,7 @@ spec:
     spec:
       containers:
         - name: tusviajes-frontend
-          image: rodribolanos/pdes-2026c2-frontend:c7b9ab4
+          image: rodribolanos/pdes-2026c2-frontend:d469c1d
           imagePullPolicy: Always
           ports:
             - containerPort: 80
